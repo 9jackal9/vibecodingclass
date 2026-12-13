@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>중1 바이브 코딩 & 깃허브 배포 칠판 보드</title>
+  <style>
+    /* ==========================================================================
+       1. 디자인 토큰 및 교실 칠판용 시인성 변수 설정
+       - 뒷자리 학생도 읽기 쉬운 큰 글씨와 높은 대비의 다크·인포그래픽 스타일 적용
+       ========================================================================== */
+    :root {
+      --bg-canvas: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-surface-alt: #162033;
+      --bg-card-light: #f8fafc;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --text-dark: #0f172a;
+      --text-dark-muted: #334155;
+      --accent-primary: #38bdf8;   /* 하늘색: 개념/정보 */
+      --accent-secondary: #a78bfa; /* 보라색: 바이브/창의 */
+      --accent-success: #34d399;   /* 초록색: 실습/배포 완료 */
+      --accent-warning: #fbbf24;   /* 노란색: 주의점/핵심 팁 */
+      --border-subtle: rgba(148, 163, 184, 0.25);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-pill: 999px;
+      --shadow-card: 0 12px 28px rgba(0, 0, 0, 0.35);
+      --font-sans: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-size: 18px;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      color: var(--text-main);
+      line-height: 1.55;
+      min-height: 100vh;
+      padding-bottom: 64px;
+    }
+
+    /* ==========================================================================
+       2. 상단 칠판 헤더 및 모드 전환 바
+       ========================================================================== */
+    .board-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 2px solid var(--border-subtle);
+      padding: 14px 24px;
+    }
+
+    .header-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      color: #091120;
+      font-weight: 800;
+      font-size: 0.95rem;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      letter-spacing: -0.01em;
+    }
+
+    .brand-title {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .controls-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .nav-btn {
+      background: var(--bg-surface);
+      color: var(--text-main);
+      border: 2px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 18px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .nav-btn:hover {
+      border-color: var(--accent-primary);
+      transform: translateY(-1px);
+    }
+
+    .nav-btn.active {
+      background: var(--accent-primary);
+      color: #081222;
+      border-color: var(--accent-primary);
+    }
+
+    .scale-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      padding: 6px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .scale-btn {
+      background: #334155;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .scale-btn:hover {
+      background: #475569;
+    }
+
+    .scale-label {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      min-width: 52px;
+      text-align: center;
+    }
+
+    /* ==========================================================================
+       3. 메인 컨테이너 및 섹션 레이아웃
+       ========================================================================== */
+    .main-container {
+      max-width: 1440px;
+      margin: 28px auto 0;
+      padding: 0 24px;
+    }
+
+    .view-section {
+      display: none;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .hero-banner {
+      background: linear-gradient(125deg, #172554 0%, #1e1b4b 55%, #0f172a 100%);
+      border: 2px solid rgba(56, 189, 248, 0.35);
+      border-radius: var(--radius-lg);
+      padding: 28px 32px;
+      margin-bottom: 28px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .hero-eyebrow {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--accent-primary);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      padding: 5px 14px;
+      border-radius: var(--radius-pill);
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .hero-title {
+      font-size: 2.15rem;
+      font-weight: 900;
+      line-height: 1.28;
+      margin-bottom: 12px;
+      letter-spacing: -0.02em;
+    }
+
+    .hero-subtitle {
+      font-size: 1.25rem;
+      color: #e2e8f0;
+      max-width: 1100px;
+    }
+
+    .section-block {
+      margin-bottom: 36px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--border-subtle);
+    }
+
+    .section-heading {
+      font-size: 1.65rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .tag-pill {
+      font-size: 0.95rem;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: var(--radius-pill);
+      background: rgba(167, 139, 250, 0.18);
+      color: #ddd6fe;
+      border: 1px solid rgba(167, 139, 250, 0.4);
+    }
+
+    /* ==========================================================================
+       4. 인포그래픽 카드, 흐름도, 비교 그리드
+       ========================================================================== */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 22px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 22px;
+    }
+
+    .info-card {
+      background: var(--bg-surface);
+      border: 2px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .info-card.highlight-blue {
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
+    .info-card.highlight-purple {
+      border-color: rgba(167, 139, 250, 0.55);
+    }
+
+    .info-card.highlight-green {
+      border-color: rgba(52, 211, 153, 0.55);
+    }
+
+    .info-card.highlight-amber {
+      border-color: rgba(251, 191, 36, 0.55);
+    }
+
+    .card-icon {
+      font-size: 2rem;
+      margin-bottom: 10px;
+      display: inline-block;
+    }
+
+    .card-title {
+      font-size: 1.4rem;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+
+    .card-text {
+      font-size: 1.15rem;
+      color: #e2e8f0;
+    }
+
+    .bullet-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .bullet-list li {
+      font-size: 1.15rem;
+      padding-left: 28px;
+      position: relative;
+      color: #f1f5f9;
+    }
+
+    .bullet-list li::before {
+      content: "▸";
+      position: absolute;
+      left: 6px;
+      top: 0;
+      color: var(--accent-primary);
+      font-weight: 900;
+      font-size: 1.2rem;
+    }
+
+    /* 흐름도 스텝 */
+    .flow-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+    }
+
+    .flow-step {
+      background: var(--bg-surface-alt);
+      border: 2px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      position: relative;
+    }
+
+    .step-num {
+      display: inline-block;
+      background: var(--accent-primary);
+      color: #081222;
+      font-weight: 900;
+      font-size: 1rem;
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 10px;
+    }
+
+    .flow-step h4 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .flow-step p {
+      font-size: 1.08rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       5. 유튜브 동영상 링크 카드
+       ========================================================================== */
+    .video-card {
+      background: var(--bg-surface);
+      border: 2px solid rgba(56, 189, 248, 0.45);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .video-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .video-chip {
+      background: rgba(56, 189, 248, 0.16);
+      color: #bae6fd;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-size: 0.92rem;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: var(--radius-pill);
+    }
+
+    .video-title {
+      font-size: 1.32rem;
+      font-weight: 800;
+      line-height: 1.38;
+      margin-bottom: 10px;
+    }
+
+    .video-desc {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+    }
+
+    .video-link-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-decoration: none;
+      background: #ef4444;
+      color: #ffffff;
+      font-size: 1.15rem;
+      font-weight: 800;
+      padding: 14px 20px;
+      border-radius: var(--radius-md);
+      transition: background 0.18s ease, transform 0.15s ease;
+    }
+
+    .video-link-btn:hover {
+      background: #dc2626;
+      transform: translateY(-2px);
+    }
+
+    /* ==========================================================================
+       6. 깃허브 단계별 체크리스트 & 프롬프트 복사 박스
+       ========================================================================== */
+    .github-phase {
+      background: var(--bg-surface);
+      border: 2px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .phase-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .phase-badge {
+      background: var(--accent-success);
+      color: #052e16;
+      font-weight: 900;
+      font-size: 1rem;
+      padding: 5px 14px;
+      border-radius: var(--radius-pill);
+    }
+
+    .check-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      background: var(--bg-surface-alt);
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      font-size: 1.15rem;
+    }
+
+    .check-item input[type="checkbox"] {
+      width: 24px;
+      height: 24px;
+      margin-top: 2px;
+      accent-color: var(--accent-success);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .check-item.done span {
+      text-decoration: line-through;
+      color: #94a3b8;
+    }
+
+    .prompt-box {
+      background: #090d16;
+      border: 2px solid rgba(167, 139, 250, 0.5);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .prompt-text {
+      font-size: 1.15rem;
+      color: #f3e8ff;
+      font-weight: 600;
+      flex: 1 1 540px;
+    }
+
+    .copy-btn {
+      background: var(--accent-secondary);
+      color: #0f0a24;
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 12px 18px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .copy-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .status-toast {
+      margin-top: 10px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--accent-success);
+      min-height: 26px;
+    }
+
+    /* ==========================================================================
+       7. 중1 용어 사전 카드 및 검색 필터
+       ========================================================================== */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .filter-btn {
+      background: var(--bg-surface);
+      color: var(--text-main);
+      border: 2px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 9px 18px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background: var(--accent-secondary);
+      color: #0b071a;
+      border-color: var(--accent-secondary);
+    }
+
+    .glossary-card {
+      background: var(--bg-surface);
+      border: 2px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .glossary-term {
+      font-size: 1.38rem;
+      font-weight: 900;
+      color: var(--accent-primary);
+      margin-bottom: 6px;
+    }
+
+    .glossary-cat {
+      display: inline-block;
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      background: rgba(251, 191, 36, 0.16);
+      color: var(--accent-warning);
+      margin-bottom: 12px;
+    }
+
+    .glossary-meaning {
+      font-size: 1.15rem;
+      color: #f8fafc;
+      margin-bottom: 10px;
+    }
+
+    .glossary-example {
+      background: var(--bg-surface-alt);
+      border-left: 4px solid var(--accent-success);
+      padding: 10px 14px;
+      border-radius: 0 10px 10px 0;
+      font-size: 1.05rem;
+      color: #cbd5e1;
+    }
+
+    /* ==========================================================================
+       8. 반응형 조정
+       ========================================================================== */
+    @media (max-width: 768px) {
+      html {
+        font-size: 16px;
+      }
+      .grid-2, .grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .hero-title {
+        font-size: 1.65rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 칠판 상단 고정 헤더: 탭 전환 및 교실 글자 크기 조절 -->
+  <header class="board-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <span class="brand-badge">중1 칠판 보드</span>
+        <h1 class="brand-title">바이브 코딩 &amp; 깃허브 배포 수업</h1>
+      </div>
+
+      <div class="controls-group">
+        <nav class="nav-tabs" aria-label="수업 단계 탐색">
+          <button type="button" class="nav-btn active" data-tab="lesson1">1교시: 개념·사례·전망</button>
+          <button type="button" class="nav-btn" data-tab="lesson2">2교시: 실습·깃허브 배포</button>
+          <button type="button" class="nav-btn" data-tab="glossary">중1 용어사전</button>
+        </nav>
+
+        <div class="scale-controls" aria-label="글자 크기 조절">
+          <button type="button" class="scale-btn" id="fontDecrease" title="글자 작게">A-</button>
+          <span class="scale-label" id="fontScaleLabel">100%</span>
+          <button type="button" class="scale-btn" id="fontIncrease" title="글자 크게">A+</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- ======================================================================
+         탭 1: 1교시(바이브 코딩 개념, 활용 사례, 효과, 전망, 한글 동영상)
+         ====================================================================== -->
+    <section id="lesson1" class="view-section active">
+      <div class="hero-banner">
+        <span class="hero-eyebrow">1교시 (50분) · 이론과 눈으로 보는 바이브 코딩</span>
+        <h2 class="hero-title">내 말과 느낌(Vibe)을 AI에게 전하면 웹앱이 만들어진다!</h2>
+        <p class="hero-subtitle">
+          어려운 코딩 문법을 한 줄씩 외우지 않아도, <strong>"이런 느낌의 화면을 만들어 줘"</strong>라고 대화하며
+          아이디어를 빠르게 결과물로 바꾸는 새로운 개발 방식이 바로 <strong>바이브 코딩(Vibe Coding)</strong>입니다.
+        </p>
+      </div>
+
+      <!-- 1. 개념 이해 -->
+      <div class="section-block">
+        <div class="section-header">
+          <h3 class="section-heading">1. 바이브 코딩의 개념 이해</h3>
+          <span class="tag-pill">기존 코딩 vs 바이브 코딩</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="info-card highlight-blue">
+            <span class="card-icon">⌨️</span>
+            <h4 class="card-title">기존 코딩 방식</h4>
+            <ul class="bullet-list">
+              <li>세미콜론(;), 괄호, 문법 규칙을 정확히 외워야 시작할 수 있어요.</li>
+              <li>오타 한 글자 때문에 화면이 안 뜨면 원인을 찾는 데 시간이 오래 걸려요.</li>
+              <li>초보자가 내 아이디어를 실제 화면으로 보기까지 문턱이 높았어요.</li>
+            </ul>
+          </div>
+
+          <div class="info-card highlight-purple">
+            <span class="card-icon">✨</span>
+            <h4 class="card-title">바이브 코딩(Vibe Coding) 방식</h4>
+            <ul class="bullet-list">
+              <li>내가 원하는 <strong>분위기·기능·느낌(Vibe)</strong>을 쉬운 말로 AI에게 설명해요.</li>
+              <li>AI가 코드를 짜 주면 화면을 보고 <strong>"버튼을 더 크게", "밝은 느낌으로"</strong>라고 다듬어요.</li>
+              <li>코딩을 처음 접하는 중1 학생도 오늘 바로 나만의 웹페이지를 만들 수 있어요.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 현재 활용 사례 -->
+      <div class="section-block">
+        <div class="section-header">
+          <h3 class="section-heading">2. 지금 어디서 활용되고 있을까? (활용 사례)</h3>
+          <span class="tag-pill">실생활 &amp; 창작 사례</span>
+        </div>
+
+        <div class="grid-3">
+          <div class="info-card highlight-blue">
+            <span class="card-icon">⚡</span>
+            <h4 class="card-title">아이디어 시제품(MVP) 제작</h4>
+            <p class="card-text">
+              "오늘 먹을 급식·간식 투표 앱", "스터디 타이머" 같은 아이디어를 몇십 분 만에 작동하는 화면으로 먼저 만들어 봅니다.
+            </p>
+          </div>
+
+          <div class="info-card highlight-purple">
+            <span class="card-icon">🎮</span>
+            <h4 class="card-title">미니 게임 &amp; 인터랙티브 웹</h4>
+            <p class="card-text">
+              퀴즈 게임, 심리·성향 테스트, 명언 뽑기 카드, 애니메이션이 들어간 소개 페이지 등을 빠르게 제작합니다.
+            </p>
+          </div>
+
+          <div class="info-card highlight-green">
+            <span class="card-icon">🛠️</span>
+            <h4 class="card-title">나만의 맞춤 도구 만들기</h4>
+            <p class="card-text">
+              동아리 홍보 페이지, 시험 일정 체크리스트, 단어 암기 카드 등 내게 딱 필요한 작은 도구를 직접 만듭니다.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 긍정적 효과와 주의할 점 -->
+      <div class="section-block">
+        <div class="section-header">
+          <h3 class="section-heading">3. 바이브 코딩의 효과와 꼭 기억할 점</h3>
+          <span class="tag-pill">장점 &amp; 주의점</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="info-card highlight-green">
+            <span class="card-icon">🚀</span>
+            <h4 class="card-title">좋은 점(효과)</h4>
+            <ul class="bullet-list">
+              <li><strong>상상력을 빠르게 실현</strong>할 수 있어 만드는 재미가 커져요.</li>
+              <li><strong>질문하고 표현하는 힘</strong>(무엇을 원하는지 명확히 말하기)이 길러져요.</li>
+              <li>실패해도 다시 고치기 쉬워 <strong>도전 부담</strong>이 줄어들어요.</li>
+            </ul>
+          </div>
+
+          <div class="info-card highlight-amber">
+            <span class="card-icon">🛡️</span>
+            <h4 class="card-title">주의할 점(중요!)</h4>
+            <ul class="bullet-list">
+              <li>AI가 만든 결과물이 항상 완벽하진 않으니 <strong>직접 눈으로 확인</strong>해야 해요.</li>
+              <li>개인정보(실명, 집 주소, 비밀번호, 학교 계정 정보 등)는 절대 입력하지 않아요.</li>
+              <li>남의 저작물이나 사진·글을 무단으로 가져오지 않도록 주의해요.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. 앞으로의 전망 -->
+      <div class="section-block">
+        <div class="section-header">
+          <h3 class="section-heading">4. 앞으로의 전망: 여러분에게 필요한 역량</h3>
+          <span class="tag-pill">미래 전망</span>
+        </div>
+
+        <div class="flow-row">
+          <div class="flow-step">
+            <span class="step-num">전망 01</span>
+            <h4>누구나 '만드는 사람'이 되는 시대</h4>
+            <p>글과 말로 생각을 정리할 수 있다면 누구나 간단한 웹앱·도구를 직접 만드는 시대가 넓어지고 있어요.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-num">전망 02</span>
+            <h4>질문력과 기획력의 가치 상승</h4>
+            <p>"무엇을 만들 것인가?", "누가 어떻게 쓸 것인가?"를 설계하는 사람의 아이디어가 더욱 중요해져요.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-num">전망 03</span>
+            <h4>검토하고 책임지는 태도</h4>
+            <p>AI가 초안을 빠르게 만들어 주더라도, 결과가 안전한지·정확한지 판단하는 사람이 최종 책임자예요.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. 한글 음성 최신 동영상 자료 -->
+      <div class="section-block">
+        <div class="section-header">
+          <h3 class="section-heading">5. 추천 한글 음성 동영상 자료</h3>
+          <span class="tag-pill">새 탭에서 유튜브 열기</span>
+        </div>
+
+        <div class="grid-3">
+          <article class="video-card">
+            <div>
+              <div class="video-meta">
+                <span class="video-chip">한글 음성</span>
+                <span class="video-chip">개념·툴 입문</span>
+                <span class="video-chip">약 14분</span>
+              </div>
+              <h4 class="video-title">바이브코딩 딱 15분만에 전부 알려드립니다 l 개념, 툴, 사용법</h4>
+              <p class="video-desc">
+                채널: 이동훈의 루트AI · 바이브 코딩이 무엇인지, 어떤 도구들이 쓰이는지 한눈에 살펴볼 수 있는 입문 영상입니다.
+              </p>
+            </div>
+            <a class="video-link-btn" href="https://www.youtube.com/watch?v=TImjZnT87ys" target="_blank" rel="noopener noreferrer">
+              ▶ 유튜브에서 영상 보기
+            </a>
+          </article>
+
+          <article class="video-card">
+            <div>
+              <div class="video-meta">
+                <span class="video-chip">한글 음성</span>
+                <span class="video-chip">실전 워크플로우</span>
+                <span class="video-chip">약 12분</span>
+              </div>
+              <h4 class="video-title">찐 개발자의 바이브 코딩은 다릅니다 - 클로드코드 바이브코딩 실전 워크플로우 모두 공개</h4>
+              <p class="video-desc">
+                채널: 김플립 - LLM 코딩 · 실제 작업 과정에서 AI와 어떻게 대화하며 결과물을 만들어 가는지 보여줍니다.
+              </p>
+            </div>
+            <a class="video-link-btn" href="https://www.youtube.com/watch?v=6Z6Le3Xwqdg" target="_blank" rel="noopener noreferrer">
+              ▶ 유튜브에서 영상 보기
+            </a>
+          </article>
+
+          <article class="video-card">
+            <div>
+              <div class="video-meta">
+                <span class="video-chip">한글 음성</span>
+                <span class="video-chip">핵심 비교</span>
+                <span class="video-chip">약 5분</span>
+              </div>
+              <h4 class="video-title">솔직히 바이브코딩 좋은듯</h4>
+              <p class="video-desc">
+                채널: 코딩애플 · 바이브 코딩을 써 보았을 때 체감되는 장점과 활용 느낌을 짧고 편하게 들을 수 있는 영상입니다.
+              </p>
+            </div>
+            <a class="video-link-btn" href="https://www.youtube.com/watch?v=tuH1ZTl9s9Q" target="_blank" rel="noopener noreferrer">
+              ▶ 유튜브에서 영상 보기
+            </a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         탭 2: 2교시(바이브 코딩 실습 및 깃허브 가입·세팅·배포 가이드)
+         ====================================================================== -->
+    <section id="lesson2" class="view-section">
+      <div class="hero-banner">
+        <span class="hero-eyebrow">2교시 (50분) · AI 코딩 실습 &amp; GitHub Pages 배포</span>
+        <h2 class="hero-title">내 웹앱을 만들고, 깃허브로 인터넷 주소에 띄워 보자!</h2>
+        <p class="hero-subtitle">
+          AI로 <strong>index.html</strong> 파일을 만든 뒤, <strong>깃허브(GitHub)</strong>에 올리고
+          <strong>GitHub Pages</strong>를 켜면 친구들에게 공유할 수 있는 나만의 웹페이지 주소가 생깁니다.
+        </p>
+      </div>
+
+      <!-- 실습 진행 순서 -->
+      <div class="section-block">
+        <div class="section-header">
+          <h3 class="section-heading">바이브 코딩 실습 4단계 흐름</h3>
+          <span class="tag-pill">약 20~25분</span>
+        </div>
+
+        <div class="flow-row">
+          <div class="flow-step">
+            <span class="step-num">STEP 1</span>
+            <h4>주제 고르기</h4>
+            <p>오늘의 기분·급식 메모, 행운의 명언 뽑기, 중1 퀴즈 카드 중 하나를 골라요.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-num">STEP 2</span>
+            <h4>프롬프트 입력</h4>
+            <p>원하는 화면과 기능을 AI에게 설명해요. 처음엔 욕심내기보다 핵심 기능부터 요청해요.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-num">STEP 3</span>
+            <h4>느낌으로 다듬기</h4>
+            <p>"글자를 더 크게", "배경을 파란색 계열로", "버튼을 누르면 색이 바뀌게"처럼 말로 수정해요.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-num">STEP 4</span>
+            <h4>index.html로 저장</h4>
+            <p>완성된 코드를 파일 이름 <strong>index.html</strong>로 저장해요. (<code>index.html.txt</code>가 되지 않게 주의!)</p>
+          </div>
+        </div>
+
+        <div class="prompt-box" role="region" aria-label="실습용 예시 프롬프트">
+          <p class="prompt-text" id="samplePromptText">
+            "중학교 1학년이 쓰는 '오늘의 기분 &amp; 다짐 카드' 웹페이지를 한 개의 HTML 파일로 만들어 줘. 기분 버튼(신남, 차분, 피곤, 도전)을 누르면 어울리는 색과 응원 메시지가 바뀌고, 오늘 할 일 1가지를 적어서 체크할 수 있게 해 줘. 글자를 크고 보기 쉽게 만들어 줘."
+          </p>
+          <button type="button" class="copy-btn" id="copyPromptBtn">프롬프트 복사</button>
+        </div>
+        <div class="status-toast" id="copyStatusMsg" aria-live="polite"></div>
+      </div>
+
+      <!-- 깃허브 가입부터 배포까지 단계별 체크리스트 -->
+      <div class="section-block">
+        <div class="section-header">
+          <h3 class="section-heading">깃허브(GitHub) 가입 → 세팅 → 배포 단계별 가이드</h3>
+          <span class="tag-pill">체크하며 따라 하기</span>
+        </div>
+
+        <!-- A단계: 가입 -->
+        <div class="github-phase">
+          <div class="phase-header">
+            <h4 class="card-title">[A단계] 깃허브 회원가입 및 이메일 인증</h4>
+            <span class="phase-badge">약 5분</span>
+          </div>
+          <ul class="check-list">
+            <li class="check-item">
+              <input type="checkbox" />
+              <span><strong>github.com</strong>에 접속해 <strong>Sign up</strong> 버튼을 눌러요.</span>
+            </li>
+            <li class="check-item">
+              <input type="checkbox" />
+              <span>이메일, 비밀번호, <strong>Username(영문 아이디)</strong>을 입력해요. (아이디는 나중에 내 웹앱 주소에도 쓰이므로 영문·숫자·하이픈으로 깔끔하게 정해요.)</span>
+            </li>
+            <li class="check-item">
+              <input type="checkbox" />
+              <span>인증 퍼즐을 완료한 뒤, <strong>가입한 이메일함에서 인증 코드</strong>를 확인해 계정을 활성화해요.</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- B단계: 저장소 세팅 -->
+        <div class="github-phase">
+          <div class="phase-header">
+            <h4 class="card-title">[B단계] 새 저장소(Repository) 세팅하기</h4>
+            <span class="phase-badge">약 5분</span>
+          </div>
+          <ul class="check-list">
+            <li class="check-item">
+              <input type="checkbox" />
+              <span>로그인 후 오른쪽 위 <strong>+</strong> 버튼 → <strong>New repository</strong>를 눌러요.</span>
+            </li>
+            <li class="check-item">
+              <input type="checkbox" />
+              <span><strong>Repository name</strong>에 영문 이름을 적어요. (예: <code>my-vibe-page</code>, 공백 대신 하이픈 <code>-</code> 사용)</span>
+            </li>
+            <li class="check-item">
+              <input type="checkbox" />
+              <span>공개 범위는 <strong>Public</strong>을 선택하고, 아래 <strong>Create repository</strong> 버튼을 눌러 저장소를 만들어요.</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- C단계: 파일 업로드 -->
+        <div class="github-phase">
+          <div class="phase-header">
+            <h4 class="card-title">[C단계] index.html 파일 업로드(커밋)하기</h4>
+            <span class="phase-badge">약 5분</span>
+          </div>
+          <ul class="check-list">
+            <li class="check-item">
+              <input type="checkbox" />
+              <span>새로 만든 저장소 화면에서 <strong>uploading an existing file</strong> 링크(또는 <strong>Add file → Upload files</strong>)를 눌러요.</span>
+            </li>
+            <li class="check-item">
+              <input type="checkbox" />
+              <span>내 컴퓨터에서 준비한 <strong>index.html</strong> 파일을 끌어다 놓거나 선택해요. (폴더가 아니라 <code>index.html</code> 파일 자체가 올라가야 해요!)</span>
+            </li>
+            <li class="check-item">
+              <input type="checkbox" />
+              <span>화면 아래 초록색 <strong>Commit changes</strong> 버튼을 눌러 저장을 완료해요.</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- D단계: GitHub Pages 배포 -->
+        <div class="github-phase">
+          <div class="phase-header">
+            <h4 class="card-title">[D단계] GitHub Pages로 배포하고 내 주소 확인하기</h4>
+            <span class="phase-badge">약 5분</span>
+          </div>
+          <ul class="check-list">
+            <li class="check-item">
+              <input type="checkbox" />
+              <span>저장소 위쪽 탭에서 <strong>Settings</strong>(톱니바퀴 아이콘)를 눌러요.</span>
+            </li>
+            <li class="check-item">
+              <input type="checkbox" />
+              <span>왼쪽 메뉴에서 <strong>Pages</strong>를 클릭해요.</span>
+            </li>
+            <li class="check-item">
+              <input type="checkbox" />
+              <span><strong>Branch</strong>에서 <code>None</code>을 <strong>main</strong>으로 바꾸고, 옆 폴더는 <strong>/ (root)</strong>로 둔 뒤 <strong>Save</strong>를 눌러요.</span>
+            </li>
+            <li class="check-item">
+              <input type="checkbox" />
+              <span><strong>1~2분 정도 기다린 뒤</strong> 같은 Pages 화면을 새로고침하면 <code>https://내아이디.github.io/저장소이름/</code> 주소가 생겨요. 링크를 눌러 내 웹앱을 확인해 봐요!</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         탭 3: 중학교 1학년 눈높이 용어사전
+         ====================================================================== -->
+    <section id="glossary" class="view-section">
+      <div class="hero-banner">
+        <span class="hero-eyebrow">어려운 말 쉽게 풀기 · 중1 눈높이 용어사전</span>
+        <h2 class="hero-title">수업 중 나오는 핵심 용어 한눈에 보기</h2>
+        <p class="hero-subtitle">
+          처음 듣는 영어나 컴퓨터 용어가 나와도 괜찮아요! 일상생활의 비유로 쉽게 풀어 두었습니다.
+        </p>
+      </div>
+
+      <div class="filter-bar" role="group" aria-label="용어 분류 필터">
+        <button type="button" class="filter-btn active" data-category="all">전체 보기</button>
+        <button type="button" class="filter-btn" data-category="vibe">바이브·AI</button>
+        <button type="button" class="filter-btn" data-category="web">웹·파일</button>
+        <button type="button" class="filter-btn" data-category="github">깃허브·배포</button>
+      </div>
+
+      <div class="grid-3" id="glossaryGrid">
+        <!-- JavaScript로 렌더링됩니다 -->
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /* ========================================================================
+       중1 용어사전 데이터
+       ======================================================================== */
+    const GLOSSARY_ITEMS = [
+      {
+        term: "바이브 코딩 (Vibe Coding)",
+        category: "vibe",
+        categoryLabel: "바이브·AI",
+        meaning: "원하는 분위기, 느낌(Vibe), 기능을 말로 설명해 AI와 함께 코드를 만들고 다듬는 코딩 방식이에요.",
+        example: "비유: '따뜻하고 밝은 느낌의 오늘 할 일 카드 만들어 줘'라고 부탁하며 화면을 함께 완성하는 것"
+      },
+      {
+        term: "프롬프트 (Prompt)",
+        category: "vibe",
+        categoryLabel: "바이브·AI",
+        meaning: "AI에게 무엇을 만들어 달라고 하거나 어떻게 고쳐 달라고 부탁하는 말이나 명령문이에요.",
+        example: "예시: '버튼을 더 크게 만들고 글자색을 흰색으로 바꿔 줘.'"
+      },
+      {
+        term: "HTML & index.html",
+        category: "web",
+        categoryLabel: "웹·파일",
+        meaning: "웹페이지의 뼈대와 내용을 만드는 언어(HTML)로 작성된 파일이에요. 'index.html'은 웹 주소로 들어갔을 때 가장 먼저 열리는 대문 파일 역할을 해요.",
+        example: "비유: 책이 펼쳐질 때 가장 먼저 보이는 첫 페이지(표지·대문)"
+      },
+      {
+        term: "저장소 (Repository, 레포지토리)",
+        category: "github",
+        categoryLabel: "깃허브·배포",
+        meaning: "깃허브 안에서 내 프로젝트 파일들을 모아 두는 인터넷 속 보관함(폴더)이에요.",
+        example: "비유: 내 웹앱 재료와 파일을 넣어 두는 전용 사물함"
+      },
+      {
+        term: "커밋 (Commit)",
+        category: "github",
+        categoryLabel: "깃허브·배포",
+        meaning: "파일을 올리거나 수정한 내용을 저장소에 기록으로 남기는 작업이에요.",
+        example: "비유: 게임에서 진행 상황을 '저장'하며 메모를 남기는 것"
+      },
+      {
+        term: "배포 (Deploy) & 호스팅 (Hosting)",
+        category: "github",
+        categoryLabel: "깃허브·배포",
+        meaning: "내 컴퓨터에만 있던 파일을 인터넷 서버에 올려서, 누구나 주소(URL)로 접속해 볼 수 있게 만드는 과정이에요.",
+        example: "비유: 방 안에서만 보던 그림을 모두가 볼 수 있는 온라인 전시관에 거는 것"
+      },
+      {
+        term: "GitHub Pages (깃허브 페이지스)",
+        category: "github",
+        categoryLabel: "깃허브·배포",
+        meaning: "깃허브 저장소에 올린 웹페이지 파일(index.html 등)을 무료로 인터넷 웹사이트처럼 공개해 주는 기능이에요.",
+        example: "주소 형태: https://아이디.github.io/저장소이름/"
+      }
+    ];
+
+    /* ========================================================================
+       1. 탭 전환 기능 (1교시 / 2교시 / 중1 용어사전)
+       ======================================================================== */
+    function initNavigationTabs() {
+      try {
+        const navButtons = document.querySelectorAll(".nav-btn");
+        const sections = document.querySelectorAll(".view-section");
+
+        navButtons.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const targetId = btn.getAttribute("data-tab");
+
+            navButtons.forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+
+            sections.forEach((sec) => {
+              sec.classList.toggle("active", sec.id === targetId);
+            });
+
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          });
+        });
+      } catch (err) {
+        console.error("탭 전환 초기화 중 오류:", err);
+      }
+    }
+
+    /* ========================================================================
+       2. 교실 칠판용 글자 크기 조절 기능 (85% ~ 135%)
+       ======================================================================== */
+    function initFontScaler() {
+      try {
+        let scalePercent = 100;
+        const step = 10;
+        const minScale = 85;
+        const maxScale = 135;
+
+        const decreaseBtn = document.getElementById("fontDecrease");
+        const increaseBtn = document.getElementById("fontIncrease");
+        const label = document.getElementById("fontScaleLabel");
+
+        function applyScale() {
+          const basePx = (18 * scalePercent) / 100;
+          document.documentElement.style.fontSize = `${basePx}px`;
+          if (label) {
+            label.textContent = `${scalePercent}%`;
+          }
+        }
+
+        if (decreaseBtn) {
+          decreaseBtn.addEventListener("click", () => {
+            scalePercent = Math.max(minScale, scalePercent - step);
+            applyScale();
+          });
+        }
+
+        if (increaseBtn) {
+          increaseBtn.addEventListener("click", () => {
+            scalePercent = Math.min(maxScale, scalePercent + step);
+            applyScale();
+          });
+        }
+      } catch (err) {
+        console.error("글자 크기 조절 초기화 중 오류:", err);
+      }
+    }
+
+    /* ========================================================================
+       3. 깃허브 체크리스트 완료 표시 기능
+       ======================================================================== */
+    function initChecklist() {
+      try {
+        const checkboxes = document.querySelectorAll('.check-item input[type="checkbox"]');
+        checkboxes.forEach((box) => {
+          box.addEventListener("change", () => {
+            const parentItem = box.closest(".check-item");
+            if (parentItem) {
+              parentItem.classList.toggle("done", box.checked);
+            }
+          });
+        });
+      } catch (err) {
+        console.error("체크리스트 초기화 중 오류:", err);
+      }
+    }
+
+    /* ========================================================================
+       4. 실습 예시 프롬프트 복사 기능 (alert 대신 상태 메시지 표시)
+       ======================================================================== */
+    function initPromptCopy() {
+      try {
+        const copyBtn = document.getElementById("copyPromptBtn");
+        const promptTextEl = document.getElementById("samplePromptText");
+        const statusMsgEl = document.getElementById("copyStatusMsg");
+
+        if (!copyBtn || !promptTextEl || !statusMsgEl) return;
+
+        copyBtn.addEventListener("click", async () => {
+          const textToCopy = promptTextEl.textContent.trim();
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(textToCopy);
+              statusMsgEl.textContent = "복사 완료! AI 채팅창에 붙여넣기(Ctrl+V 또는 Cmd+V) 해 보세요.";
+            } else {
+              statusMsgEl.textContent = "클립보드 자동 복사가 지원되지 않는 환경입니다. 위 문장을 드래그해 복사해 주세요.";
+            }
+          } catch (clipboardErr) {
+            statusMsgEl.textContent = "복사 권한이 제한되어 있습니다. 위 프롬프트 문장을 직접 선택해 복사해 주세요.";
+          }
+        });
+      } catch (err) {
+        console.error("프롬프트 복사 초기화 중 오류:", err);
+      }
+    }
+
+    /* ========================================================================
+       5. 중1 용어사전 렌더링 및 카테고리 필터링
+       ======================================================================== */
+    function initGlossary() {
+      try {
+        const grid = document.getElementById("glossaryGrid");
+        const filterButtons = document.querySelectorAll(".filter-btn");
+        if (!grid) return;
+
+        function renderCards(category) {
+          const filtered =
+            category === "all"
+              ? GLOSSARY_ITEMS
+              : GLOSSARY_ITEMS.filter((item) => item.category === category);
+
+          grid.innerHTML = filtered
+            .map(
+              (item) => `
+              <article class="glossary-card">
+                <span class="glossary-cat">${item.categoryLabel}</span>
+                <h4 class="glossary-term">${item.term}</h4>
+                <p class="glossary-meaning">${item.meaning}</p>
+                <div class="glossary-example">${item.example}</div>
+              </article>
+            `
+            )
+            .join("");
+        }
+
+        filterButtons.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const cat = btn.getAttribute("data-category") || "all";
+            filterButtons.forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            renderCards(cat);
+          });
+        });
+
+        renderCards("all");
+      } catch (err) {
+        console.error("용어사전 렌더링 중 오류:", err);
+      }
+    }
+
+    /* ========================================================================
+       초기화 실행
+       ======================================================================== */
+    document.addEventListener("DOMContentLoaded", () => {
+      initNavigationTabs();
+      initFontScaler();
+      initChecklist();
+      initPromptCopy();
+      initGlossary();
+    });
+  </script>
+</body>
+</html>
